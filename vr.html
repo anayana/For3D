@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <title>360° Stereo VR – Hechingen</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="lib/aframe.min.js"></script>
+  <style>
+    #back-link {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10000;
+      font-family: system-ui, sans-serif;
+      font-size: 14px;
+      color: #ddd;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 8px 16px;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    #back-link:hover { color: #fff; }
+  </style>
+  <script>
+    /*
+      Top-Bottom-Stereo-Panorama (linkes Auge oben, rechtes unten).
+
+      Funktionsweise: three.js rendert in VR mit zwei Augen-Kameras, die
+      zusaetzlich zu Layer 0 jeweils Layer 1 (links) bzw. Layer 2 (rechts)
+      sehen. Jede Kugel bekommt die passende Bildhaelfte als Textur und wird
+      exklusiv auf den Augen-Layer gelegt. Am Desktop (Mono) aktivieren wir
+      Layer 1 auf der normalen Kamera -> man sieht das linke Auge.
+    */
+    AFRAME.registerComponent('stereo-sphere', {
+      schema: { eye: { type: 'string', default: 'left' } },
+      init: function () {
+        this.el.addEventListener('materialtextureloaded', () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh) return;
+          const mat = mesh.material;
+          // Textur klonen, damit beide Kugeln unabhaengige offset/repeat haben
+          mat.map = mat.map.clone();
+          mat.map.repeat.set(1, 0.5);
+          mat.map.offset.set(0, this.data.eye === 'left' ? 0.5 : 0);
+          mat.map.needsUpdate = true;
+          mat.needsUpdate = true;
+          mesh.layers.set(this.data.eye === 'left' ? 1 : 2);
+        });
+      }
+    });
+
+    AFRAME.registerComponent('mono-shows-left', {
+      init: function () {
+        const enable = () => {
+          const cam = this.el.getObject3D('camera');
+          if (cam) cam.layers.enable(1);
+        };
+        this.el.addEventListener('camera-set-active', enable);
+        enable();
+      }
+    });
+  </script>
+</head>
+<body>
+  <a id="back-link" href="index.html">&larr; 2D-Ansicht</a>
+
+  <a-scene>
+    <a-assets>
+      <img id="stereo-pano" src="img/pano_stereo_tb.jpg" crossorigin="anonymous" />
+    </a-assets>
+
+    <a-entity geometry="primitive: sphere; radius: 100; segmentsWidth: 64; segmentsHeight: 64"
+              material="shader: flat; src: #stereo-pano; side: back"
+              scale="-1 1 1"
+              stereo-sphere="eye: left"></a-entity>
+
+    <a-entity geometry="primitive: sphere; radius: 100; segmentsWidth: 64; segmentsHeight: 64"
+              material="shader: flat; src: #stereo-pano; side: back"
+              scale="-1 1 1"
+              stereo-sphere="eye: right"></a-entity>
+
+    <a-entity camera look-controls wasd-controls-enabled="false" position="0 1.6 0"
+              mono-shows-left></a-entity>
+  </a-scene>
+</body>
+</html>
